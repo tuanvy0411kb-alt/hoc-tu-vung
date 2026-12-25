@@ -1,6 +1,6 @@
 {
- "name": "Học từ vựng cùng Vy",
- "short_name": "Từ vựng Vy",
+ "name": "Học từ vựng mỗi ngày",
+ "short_name": "Từ vựng",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
