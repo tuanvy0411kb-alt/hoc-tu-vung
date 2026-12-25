@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>English Vocabulary</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--blue:#177a41;--ink:#12331f;--pale:#eef9f1;--line:#cbe8d4;--green:#13804a;--red:#c62f3b}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Be Vietnam Pro',system-ui,sans-serif;background:var(--pale);color:var(--ink);line-height:1.5}
+main{max-width:760px;margin:auto;padding:24px 14px;animation:in .3s}
+@keyframes in{from{opacity:0}}
+h1{font-size:clamp(2rem,8vw,3.6rem);color:var(--blue);line-height:1.15;font-weight:800}
+h2{margin:14px 0}
+.card{background:#fff;border-radius:18px;padding:22px;box-shadow:0 6px 22px #177a4118;margin:14px 0}
+.center{text-align:center}
+button{font-family:inherit;font-size:.95rem;font-weight:600;border:0;border-radius:11px;padding:11px 18px;background:var(--blue);color:#fff;cursor:pointer;transition:.15s}
+button:hover{filter:brightness(1.12);transform:translateY(-2px)}
+button:active{transform:scale(.96)}
+button.alt{background:#fff;color:var(--blue);border:1.5px solid var(--line)}
+button.del{background:#fdecee;color:var(--red);padding:8px 10px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0;justify-content:center}
+.counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
+.counts button{font-size:1.4rem;padding:30px 8px}
+input{width:100%;min-width:0;font:inherit;padding:10px;border:1.5px solid var(--line);border-radius:10px}
+input:focus{outline:3px solid #177a4155;border-color:var(--blue)}
+.row{display:grid;grid-template-columns:30px 1fr 1fr auto;gap:8px;align-items:center;margin:8px 0}
+.q{font-size:clamp(1.8rem,7vw,2.8rem);font-weight:800;margin:14px 0;overflow-wrap:anywhere}
+#a{font-size:1.2rem;text-align:center}
+.bar{height:10px;background:var(--line);border-radius:9px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--blue);transition:width .3s}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0;text-align:center}
+.stats div{background:#fff;border-radius:12px;padding:10px}
+.stats b{display:block;font-size:1.4rem}
+.ok,.bad{font-weight:600;margin:14px 0}
+.ok{color:var(--green)}.bad{color:var(--red)}
+.ring{width:170px;height:170px;border-radius:50%;margin:10px auto;display:grid;place-items:center}
+.ring span{width:128px;height:128px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:2rem;font-weight:800}
+li{margin-left:20px}
+@media(max-width:560px){
+.row{grid-template-columns:26px 1fr auto}
+.row input:nth-of-type(2){grid-column:2}
+.row button{grid-column:3;grid-row:1/3}
+.card{padding:16px}}
+textarea{width:100%;font:inherit;padding:10px;border:1.5px solid var(--line);border-radius:10px}
+#sug{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px 38px}
+main{padding-bottom:48px}
+footer{position:fixed;right:10px;bottom:6px;font-size:.75rem;color:var(--blue);background:#fffc;padding:2px 8px;border-radius:8px;pointer-events:none}
+.warn{color:#946200;font-weight:600;margin:14px 0}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<footer>Made by Tuan Vy</footer>
+<script>
+const KEY='vocab-v1', app=document.getElementById('app');
+const fresh=()=>({screen:'home',n:10,rows:[],s:null,sets:[],review:[],history:[]});
+let S=fresh();
+try{const d=JSON.parse(localStorage.getItem(KEY));if(d?.s)d.s.paused=false;if(d&&Array.isArray(d.rows))S={...S,...d}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const row=()=>({en:'',vi:''});
+
+// Chuẩn hóa: giữ nguyên dấu tiếng Việt, gộp hai cách đặt dấu (hòa = hoà)
+const OLD='òa óa ỏa õa ọa òe óe ỏe õe ọe ùy úy ủy ũy ụy'.split(' ');
+const NEW='oà oá oả oã oạ oè oé oẻ oẽ oẹ uỳ uý uỷ uỹ uỵ'.split(' ');
+function norm(t){
+  t=t.normalize('NFC').toLowerCase().replace(/['’]/g,'').replace(/[.,!?;:"“”()\[\]…\-–]/g,' ').replace(/\s+/g,' ').trim();
+  OLD.forEach((o,i)=>t=t.split(o).join(NEW[i]));
+  return t;
+}
+const variants=t=>t.split(/[;\/]/).map(x=>x.trim()).filter(Boolean);
+const sum=(a,f)=>a.reduce((n,x)=>n+f(x),0);
+const unfinished=()=>S.s&&!S.s.done;
+function go(screen){S.screen=screen;save();render();scrollTo(0,0)}
+
+function choose(n){
+  S.n=n;
+  while(S.rows.length&&!S.rows.at(-1).en.trim()&&!S.rows.at(-1).vi.trim())S.rows.pop();
+  while(S.rows.length<n)S.rows.push(row());
+  go('input');
+}
+function addRow(){S.rows.push(row());save();render();document.querySelector('.row:last-of-type input').focus()}
+function delRow(i){
+  if(i>=S.n)S.rows.splice(i,1);else S.rows[i]=row();
+  save();render();
+}
+function clearRows(){
+  if(!confirm('Xóa tất cả từ đã nhập?'))return;
+  S.rows=Array.from({length:S.n},row);save();render();
+}
+function wipe(){
+  if(!confirm('Xóa toàn bộ danh sách từ và tiến trình học?'))return;
+  S=fresh();save();render();
+}
+function start(){
+  const err=m=>document.getElementById('err').textContent=m;
+  const bad=S.rows.findIndex(r=>!variants(r.en).some(norm)||!variants(r.vi).some(norm));
+  if(bad>=0){err(`Hàng ${bad+1} chưa đủ từ tiếng Anh và nghĩa tiếng Việt.`);document.querySelectorAll('.row')[bad].querySelector('input').focus();return}
+  const list=S.rows.slice(0,S.n);
+  for(const k of ['en','vi']){
+    const seen=new Set();
+    for(const [i,r] of list.entries()){
+      const v=norm(r[k]);
+      if(seen.has(v)){err(`Hàng ${i+1} bị trùng ${k==='en'?'từ tiếng Anh':'nghĩa tiếng Việt (hãy ghi thêm để phân biệt)'}.`);return}
+      seen.add(v);
+    }
+  }
+  if(unfinished()&&!confirm('Bỏ lượt học đang dở và bắt đầu lại?'))return;
+  learn(list);
+}
+function setLevel(l){S.level=l;go('count')}
+function learn(list,level=S.level){
+  S.s={words:list.map((r,i)=>({id:i+1,english:r.en.trim(),vietnamese:r.vi.trim(),completed:0,required:level==='adv'?3:4,wrongCount:0,
+    need:level==='adv'?{ve:1,ev:1,li:1}:{ve:2,ev:2}})),level,cur:null,ok:0,bad:0,paused:false,done:false,recent:[]};
+  next();
+}
+// Hàng đợi động: chọn câu tiếp theo từ số lượt còn thiếu của từng từ
+function next(){
+  const s=S.s;
+  let pool=s.words.filter(w=>w.completed<w.required);
+  if(!pool.length){return finish()}
+  const k=Math.min(3,pool.length-1); // cách ít nhất 3 câu khi còn đủ từ
+  if(k){const r=(s.recent||[]).slice(-k);pool=pool.filter(w=>!r.includes(w.id))}
+  const weight=w=>(w.required-w.completed)**2; // ưu tiên từ còn nhiều lượt
+  let r=Math.random()*sum(pool,weight);
+  const w=pool.find(x=>(r-=weight(x))<0)||pool[0];
+  const turns=Object.entries(w.need).flatMap(([d,n])=>Array(n).fill(d));
+  const dir=turns[Math.floor(Math.random()*turns.length)];
+  s.recent=[...(s.recent||[]),w.id].slice(-3);
+  s.cur={id:w.id,dir,failed:false,state:'ask',typed:''};
+  go('learn');
+}
+function check(e){
+  e.preventDefault();
+  const s=S.s,c=s.cur;
+  if(c.state==='right')return next();
+  const w=s.words.find(x=>x.id===c.id), v=norm(document.getElementById('a').value);
+  if(!v)return;
+  c.typed=document.getElementById('a').value;
+  if(variants(c.dir==='ev'?w.vietnamese:w.english).some(x=>norm(x)===v)){
+    c.state='right';
+    if(!c.failed){w.completed++;w.need[c.dir]--;s.ok++} // gõ lại sau khi sai không được tính
+  }else{
+    c.state='wrong';c.failed=true;c.miss=(c.miss||0)+1;
+    const hit=variants(c.dir==='ev'?w.vietnamese:w.english).find(x=>near(norm(x),v));
+    c.near=hit&&c.dir!=='li'?diff(hit,c.typed.trim()):'';c.typed='';
+    w.required++;w.need[c.dir]++;w.wrongCount++;s.bad++;
+  }
+  save();render();
+}
+function finish(){
+  const s=S.s;s.done=true;s.cur=null;schedule();
+  S.history.unshift({time:Date.now(),level:s.level,words:s.words.map(w=>[w.english,w.vietnamese,w.wrongCount]),
+    ok:s.ok,bad:s.bad,done:sum(s.words,w=>w.completed),all:sum(s.words,w=>w.required)});
+  S.history=S.history.slice(0,100);go('result');
+}
+function endNow(){if(confirm('Kết thúc lượt học và xem kết quả ngay?'))finish()}
+function clearHistory(){if(confirm('Xóa toàn bộ lịch sử học?')){S.history=[];save();render()}}
+function review(){learn(S.s.words.filter(w=>w.wrongCount).map(w=>({en:w.english,vi:w.vietnamese})),S.s.level)}
+function again(){learn(S.s.words.map(w=>({en:w.english,vi:w.vietnamese})),S.s.level)}
+
+const back=to=>`<button class="alt" onclick="go('${to}')">← Quay lại</button>`;
+const resume=()=>unfinished()?`<button onclick="go('learn')">TIẾP TỤC LƯỢT ĐANG HỌC</button>`:'';
+const stats=a=>`<div class="stats">${a.map(([k,v])=>`<div><b>${v}</b>${k}</div>`).join('')}</div>`;
+const views={
+home:()=>`<div class="center" style="padding-top:8vh"><h1>ENGLISH VOCABULARY</h1><p>Học từ vựng thông minh – Ghi nhớ lâu dài</p>
+<div class="card"><p>Tự nhập danh sách từ, luyện cả hai chiều Anh và Việt.</p>
+<div class="actions"><button onclick="go('level')">BẮT ĐẦU HỌC</button>${resume()}</div></div>
+<div class="actions"><button onclick="go('history')">LỊCH SỬ ĐÃ HỌC</button></div>
+<div class="actions">${due().length?`<button onclick="studyDue()">ÔN TẬP HÔM NAY (${due().length})</button>`:''}<button class="alt" onclick="backup()">Xuất file sao lưu</button><label class="alt">Nhập file sao lưu <input type="file" accept=".json" onchange="restore(this.files[0])"></label></div>
+<button class="del" onclick="wipe()">Xóa toàn bộ dữ liệu</button></div>`,
+level:()=>`${back('home')}<h2>Chọn trình độ tiếng Anh</h2><div class="counts"><button class="alt" onclick="setLevel('basic')">CƠ BẢN</button><button class="alt" onclick="setLevel('adv')">NÂNG CAO</button></div><div class="card"><p><b>Cơ bản:</b> gõ đáp án theo hai chiều Việt và Anh.</p><p><b>Nâng cao:</b> Việt → Anh, Anh → Việt, nghe rồi viết.</p></div>`,
+history:()=>`${back('home')}<h2>Lịch sử đã học</h2>${S.history.length?S.history.map(x=>`<details class="card"><summary><b>${new Date(x.time).toLocaleString('vi-VN')}</b><br>${x.level==='adv'?'Nâng cao':'Cơ bản'}, ${x.words.length} từ, đúng ${x.ok}, sai ${x.bad}, xong ${x.done}/${x.all} lượt</summary><ul>${x.words.map(w=>`<li>${esc(w[0])}: ${esc(w[1])}${w[2]?` (sai ${w[2]} lần)`:''}</li>`).join('')}</ul></details>`).join('')+'<div class="actions"><button class="del" onclick="clearHistory()">Xóa lịch sử</button></div>':'<div class="card">Chưa có lượt học nào.</div>'}`,
+count:()=>`${back('level')}<h2>Bạn muốn học bao nhiêu từ?</h2><div class="counts">${[10,20,30,40,50].map(n=>`<button class="alt" onclick="choose(${n})">${n} TỪ</button>`).join('')}</div>
+<form class="card actions" onsubmit="event.preventDefault();choose(+this.num.value)"><label for="num">Hoặc nhập số từ muốn học (1–200):</label><input id="num" name="num" type="number" min="1" max="200" step="1" required inputmode="numeric"><button>Chọn</button></form>`,
+input:()=>`${back('count')}<h2>Nhập ${S.n} từ vựng</h2><p>Nhiều đáp án đúng: ngăn cách bằng dấu ; (ví dụ: to lớn; rộng lớn). Hàng thêm ngoài ${S.n} từ chỉ để dự trữ, không đưa vào lượt học.</p>
+<div class="card"><div class="actions"><button class="alt" onclick="template()">⬇ Tải biểu mẫu Excel</button><label>⬆ Tải file Excel lên: <input type="file" accept=".xlsx,.xls" onchange="importExcel(this.files[0]);this.value=''"></label></div><textarea id="paste" rows="3" placeholder="Dán danh sách, mỗi dòng một từ. Ví dụ: apple - quả táo"></textarea><button onclick="paste()">Điền vào bảng</button>
+<div class="actions"><input id="name" placeholder="Tên bộ từ (vd: Du lịch)"><button class="alt" onclick="saveSet()">Lưu bộ từ</button></div>
+${S.sets.map((x,i)=>`<div class="actions"><b>${esc(x.name)}</b><button class="alt" onclick="openSet(${i})">Mở</button><button class="del" onclick="delSet(${i})">Xóa bộ</button></div>`).join('')}</div>
+<div class="card"><div class="row"><b>STT</b><b>Tiếng Anh / Tiếng Việt</b></div>${S.rows.map((r,i)=>`<div class="row"><span>${i+1}</span>
+${['en','vi'].map(k=>`<input aria-label="${k==='en'?'Từ tiếng Anh':'Nghĩa tiếng Việt'} hàng ${i+1}" placeholder="${k==='en'?'Tiếng Anh':'Nghĩa tiếng Việt'}${i>=S.n?' (dự trữ)':''}" value="${esc(r[k])}" oninput="S.rows[${i}].${k}=this.value;save();suggest(this,${i},'${k}')">`).join('')}
+<button class="del" onclick="delRow(${i})">XÓA</button></div>`).join('')}</div>
+<p class="bad" id="err" role="alert"></p><div class="actions"><button class="alt" onclick="addRow()">THÊM TỪ</button><button class="del" onclick="clearRows()">XÓA TẤT CẢ</button><button onclick="start()">BẮT ĐẦU HỌC</button>${resume()}</div>`,
+learn:()=>{
+  const s=S.s,c=s.cur,w=s.words.find(x=>x.id===c.id);
+  const done=sum(s.words,x=>x.completed),all=sum(s.words,x=>x.required),ve=c.dir==='ve';
+  const top=`<div class="actions" style="justify-content:space-between">${back('input')}<button class="del" onclick="endNow()">Kết thúc</button></div>`;
+  const answer=esc(c.dir==='ev'?w.vietnamese:w.english);
+  const msg=c.state==='right'?`<p class="ok">✔ CHÍNH XÁC!${c.failed?' Lượt này từng sai nên từ sẽ quay lại.':''}</p>`
+    :c.failed&&c.dir==='li'?`<p class="bad">✘ CHƯA CHÍNH XÁC! Hãy bấm Nghe và nhập lại.</p>${c.miss>1?`<p>Gợi ý: bắt đầu bằng chữ “${esc(w.english.trim()[0])}”, gồm ${variants(w.english)[0].length} ký tự.</p>`:''}`
+    :c.failed?`<p class="bad">✘ CHƯA CHÍNH XÁC! Đáp án đúng: ${answer}. Hãy nhập lại.</p>${c.near?`<p>Gần đúng! Xem lại chỗ được đánh dấu: ${c.near}</p>`:''}`:'';
+  return top+`<div class="bar"><i style="width:${done/all*100}%"></i></div>${stats([['Đã hoàn thành',done],['Còn lại',all-done],['Đúng',s.ok],['Sai',s.bad]])}
+<form class="card center" onsubmit="check(event)" autocomplete="off"><p>${{ve:'Nhập từ tiếng Anh có nghĩa là',ev:'Nhập nghĩa tiếng Việt của',li:'Nghe rồi nhập từ tiếng Anh'}[c.dir]}</p>
+<div class="q">${c.dir==='li'?'🎧':esc(variants(ve?w.vietnamese:w.english).join('; '))}</div>
+${!ve||c.failed||c.state==='right'?`<button type="button" class="alt" data-w="${esc(variants(w.english)[0])}" onclick="speak(this.dataset.w)">🔊 Nghe</button>`:''}
+<input id="a" aria-label="Câu trả lời" autocapitalize="off" spellcheck="false" value="${esc(c.typed)}" ${c.state==='right'?'readonly':''}>
+<div aria-live="polite">${msg}</div><div class="actions"><button>${c.state==='right'?'TIẾP TỤC':'KIỂM TRA'}</button></div></form>`;
+},
+result:()=>{
+  const s=S.s,total=s.ok+s.bad,p=total?Math.round(s.ok/total*100):0;
+  const wrong=s.words.filter(w=>w.wrongCount), hard=wrong.filter(w=>w.wrongCount>1);
+  const list=(t,a)=>`<div class="card"><h3>${t}</h3>${a.length?`<ul>${a.map(w=>`<li>${esc(w.english)}: ${esc(w.vietnamese)} (sai ${w.wrongCount} lần)</li>`).join('')}</ul>`:'<p>Không có từ nào.</p>'}</div>`;
+  return `${back('input')}<div class="card center"><h2>${sum(s.words,w=>w.completed)<sum(s.words,w=>w.required)?'Đã kết thúc sớm':'Hoàn thành lượt học'}</h2><p>Đã xong ${sum(s.words,w=>w.completed)}/${sum(s.words,w=>w.required)} lượt</p><div class="ring" style="background:conic-gradient(var(--blue) ${p}%,var(--line) 0)"><span>${p}%</span></div><p>Tỷ lệ trả lời đúng</p></div>
+${stats([['Từ đã học',s.words.filter(w=>w.completed||w.wrongCount).length],['Lượt kiểm tra',total],['Câu đúng',s.ok],['Lần sai',s.bad],['Lượt bổ sung',sum(s.words,w=>w.required-(s.level==='adv'?3:4))]])}
+${list('Những từ từng trả lời sai',wrong)}${list('Cần ôn tập thêm (sai từ 2 lần)',hard)}
+<div class="actions"><button onclick="again()">HỌC LẠI TỪ ĐẦU</button>${wrong.length?'<button onclick="review()">ÔN TẬP TỪ SAI</button>':'<button disabled style="opacity:.5">ÔN TẬP TỪ SAI</button>'}<button class="alt" onclick="go('home')">QUAY VỀ TRANG CHỦ</button></div>`;
+}};
+
+// Gợi ý từ: danh sách có sẵn + các bộ từ bạn đã lưu
+const DICT='reach=đạt tới|read=đọc|ready=sẵn sàng|reason=lý do|receive=nhận|recent=gần đây|recognize=nhận ra|recommend=giới thiệu, đề xuất|record=ghi lại|recover=hồi phục|recycle=tái chế|reduce=giảm|refuse=từ chối|region=vùng|regret=hối tiếc|relationship=mối quan hệ|relax=thư giãn|reliable=đáng tin cậy|remain=còn lại|remember=nhớ|remind=nhắc nhở|remove=loại bỏ|rent=thuê|repair=sửa chữa|repeat=lặp lại|replace=thay thế|reply=trả lời|report=báo cáo|require=yêu cầu|research=nghiên cứu|resource=tài nguyên|respect=tôn trọng|responsibility=trách nhiệm|rest=nghỉ ngơi|restaurant=nhà hàng|result=kết quả|return=trở lại|reward=phần thưởng|ability=khả năng|accept=chấp nhận|achieve=đạt được|advantage=lợi thế|advice=lời khuyên|afraid=sợ|agree=đồng ý|airport=sân bay|answer=câu trả lời|arrive=đến nơi|beautiful=xinh đẹp|become=trở thành|begin=bắt đầu|believe=tin tưởng|benefit=lợi ích|borrow=mượn|brave=dũng cảm|build=xây dựng|busy=bận rộn|careful=cẩn thận|celebrate=ăn mừng|challenge=thử thách|change=thay đổi|choose=chọn|community=cộng đồng|compare=so sánh|confident=tự tin|culture=văn hóa|customer=khách hàng|dangerous=nguy hiểm|decide=quyết định|delicious=ngon|develop=phát triển|different=khác biệt|difficult=khó khăn|discover=khám phá|education=giáo dục|effort=nỗ lực|encourage=khuyến khích|energy=năng lượng|enjoy=thích thú|environment=môi trường|experience=kinh nghiệm|explain=giải thích|family=gia đình|famous=nổi tiếng|forget=quên|friendly=thân thiện|future=tương lai|goal=mục tiêu|government=chính phủ|grateful=biết ơn|habit=thói quen|happiness=hạnh phúc|health=sức khỏe|helpful=hữu ích|history=lịch sử|improve=cải thiện|important=quan trọng|increase=tăng|information=thông tin|interesting=thú vị|journey=hành trình|knowledge=kiến thức|language=ngôn ngữ|learn=học|library=thư viện|manage=quản lý|meaningful=có ý nghĩa|medicine=thuốc|memory=trí nhớ|mountain=núi|nature=thiên nhiên|necessary=cần thiết|neighbor=hàng xóm|opportunity=cơ hội|patient=kiên nhẫn|pollution=ô nhiễm|popular=phổ biến|practice=luyện tập|prepare=chuẩn bị|protect=bảo vệ|quality=chất lượng|quiet=yên tĩnh|safety=sự an toàn|schedule=lịch trình|science=khoa học|solution=giải pháp|succeed=thành công|support=hỗ trợ|technology=công nghệ|tradition=truyền thống|travel=du lịch|understand=hiểu|useful=hữu dụng|valuable=quý giá|volunteer=tình nguyện viên|weather=thời tiết|wonderful=tuyệt vời'.split('|').map(x=>x.split('='));
+let timer, cache={};
+async function api(url){
+  if(!cache[url]){const r=await fetch(url);if(!r.ok)throw 0;cache[url]=await r.json()}
+  return cache[url];
+}
+async function translate(text,pair){
+  const url='https://api.mymemory.translated.net/get?q='+encodeURIComponent(text)+'&langpair='+pair;
+  const d=await api(url);
+  if(d.responseStatus!=200){delete cache[url];throw 0}
+  const t=document.createElement('textarea');t.innerHTML=d.responseData.translatedText; // giải mã ký tự HTML
+  return t.value;
+}
+// Gợi ý cho cả hai cột: dữ liệu có sẵn hiện ngay, sau đó tra trực tuyến
+function suggest(el,i,k){
+  clearTimeout(timer);
+  document.getElementById('sug')?.remove();
+  const q=el.value.trim(), low=q.toLowerCase(), col=k==='en'?0:1;
+  if(!q)return;
+  const box=document.createElement('div');box.id='sug';
+  el.closest('.row').after(box);
+  const seen=new Set(), note=document.createElement('small');
+  const add=(en,vi)=>{
+    const key=(en+'|'+vi).toLowerCase();
+    if(seen.has(key))return;seen.add(key);
+    const b=document.createElement('button');b.type='button';b.className='alt';b.textContent=en+': '+vi;
+    b.onclick=()=>{S.rows[i]={en,vi};save();render()};
+    box.insertBefore(b,note);
+  };
+  note.textContent='Đang tra...';box.append(note);
+  const own=S.sets.flatMap(x=>x.rows).map(r=>[r.en,r.vi]);
+  [...own,...DICT].filter(d=>d[col].toLowerCase().startsWith(low)).slice(0,5).forEach(d=>add(d[0],d[1]));
+  const stale=()=>!box.isConnected||el.value.trim()!==q;
+  timer=setTimeout(async()=>{
+    try{
+      if(k==='vi'){
+        const en=await translate(q,'vi|en');
+        if(!stale())add(en,q);
+      }else{
+        let words=[q];
+        if(!q.includes(' ')){
+          try{const d=await api('https://api.datamuse.com/words?max=5&sp='+encodeURIComponent(low)+'*');words=[...new Set([low,...d.map(x=>x.word)])].slice(0,5)}catch(e){}
+        }
+        for(const w of words){
+          if(stale())return;
+          const vi=await translate(w,'en|vi');
+          if(!stale())add(w,vi);
+        }
+      }
+      note.textContent=seen.size?'Bản dịch tự động, hãy kiểm tra lại nghĩa.':'Không tìm thấy gợi ý.';
+    }catch(e){note.textContent='Không tra trực tuyến được (mất mạng hoặc hết lượt miễn phí hôm nay).'}
+  },600);
+}
+// Thư viện Excel chỉ được tải khi cần (cần có mạng)
+function loadXLSX(){
+  return window.XLSX?Promise.resolve():new Promise((ok,fail)=>{
+    const s=document.createElement('script');
+    s.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+    s.onload=ok;s.onerror=()=>{s.remove();fail()};document.head.append(s);
+  });
+}
+const NO_LIB='Không tải được công cụ đọc Excel. Hãy kiểm tra kết nối mạng.';
+const HEAD=['Từ tiếng Anh','Nghĩa tiếng Việt'];
+async function template(){
+  try{await loadXLSX()}catch(e){return alert(NO_LIB)}
+  const sheet=XLSX.utils.aoa_to_sheet([HEAD]);sheet['!cols']=[{wch:30},{wch:40}];
+  const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,'Từ vựng');
+  XLSX.writeFile(book,'bieu-mau-tu-vung.xlsx');
+}
+async function importExcel(f){
+  if(!f)return;
+  try{await loadXLSX()}catch(e){return alert(NO_LIB)}
+  let list;
+  try{
+    const book=XLSX.read(await f.arrayBuffer());
+    list=XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]],{header:1,defval:''})
+      .map(r=>({en:String(r[0]??'').trim(),vi:String(r[1]??'').trim()}))
+      .filter((r,i)=>(r.en||r.vi)&&!(i===0&&norm(r.en)===norm(HEAD[0])));
+  }catch(e){return alert('Không đọc được file này.')}
+  if(!list.length)return alert('File chưa có từ nào.');
+  if(S.rows.some(r=>r.en||r.vi)&&!confirm('Thay danh sách đang nhập bằng các từ trong file?'))return;
+  S.rows=list.slice(0,200);S.n=S.rows.length;save();render();
+  alert(`Đã nhập ${S.n} từ.`+(list.length>200?' Chỉ lấy 200 từ đầu tiên.':''));
+}
+function paste(){
+  const list=document.getElementById('paste').value.split('\n').map(l=>{
+    l=l.trim();const m=l.match(/\t|\s*[=:|]\s*|\s+[-–]\s+|\s*,\s*/);
+    return m?{en:l.slice(0,m.index).trim(),vi:l.slice(m.index+m[0].length).trim()}:{en:l,vi:''};
+  }).filter(r=>r.en);
+  let i=0;
+  for(const r of list){
+    while(i<S.rows.length&&(S.rows[i].en||S.rows[i].vi))i++;
+    S.rows[i]=r;
+  }
+  save();render();
+}
+const copy=x=>JSON.parse(JSON.stringify(x));
+function saveSet(){
+  const name=document.getElementById('name').value.trim();
+  if(!name)return alert('Hãy đặt tên cho bộ từ.');
+  const i=S.sets.findIndex(x=>x.name===name), set={name,n:S.n,rows:copy(S.rows)};
+  if(i<0)S.sets.push(set);else if(confirm('Ghi đè bộ từ cùng tên?'))S.sets[i]=set;
+  save();render();
+}
+function openSet(i){
+  if(!confirm('Thay danh sách đang nhập bằng bộ từ này?'))return;
+  S.n=S.sets[i].n;S.rows=copy(S.sets[i].rows);save();render();
+}
+function delSet(i){if(confirm('Xóa bộ từ này?')){S.sets.splice(i,1);save();render()}}
+function backup(){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));
+  a.download='tu-vung-sao-luu.json';a.click();
+}
+async function restore(f){
+  if(!f)return;
+  try{
+    const d=JSON.parse(await f.text());
+    if(!Array.isArray(d.rows)||!d.rows.every(r=>typeof r.en==='string'&&typeof r.vi==='string'))throw 0;
+    if(!confirm('Dữ liệu hiện tại sẽ bị thay thế. Tiếp tục?'))return;
+    S={...fresh(),...d,screen:'home'};save();render();
+  }catch(e){alert('File sao lưu không hợp lệ.')}
+}
+function speak(t){
+  if(!window.speechSynthesis)return alert('Trình duyệt này không hỗ trợ đọc.');
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(t);u.lang='en-US';speechSynthesis.speak(u);
+}
+// Ôn giãn cách: từ sai nhắc lại sau 1, 3, 7 ngày
+const today=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
+const due=()=>S.review.filter(r=>r.due<=today());
+function schedule(){
+  for(const w of S.s.words){
+    const i=S.review.findIndex(r=>norm(r.en)===norm(w.english)), old=S.review[i];
+    if(w.wrongCount){
+      const item={en:w.english,vi:w.vietnamese,step:0,due:today()+1};
+      if(old)S.review[i]=item;else S.review.push(item);
+    }else if(old&&old.due<=today()&&w.completed>=w.required){
+      if(++old.step>2)S.review.splice(i,1);else old.due=today()+[1,3,7][old.step];
+    }
+  }
+}
+function studyDue(){
+  if(unfinished()&&!confirm('Bỏ lượt học đang dở?'))return;
+  learn(due());
+}
+// Gần đúng: chỉ lệch đúng một ký tự
+function near(a,b){
+  if(a.length<4||Math.abs(a.length-b.length)>1)return false;
+  let i=0;while(a[i]===b[i]&&i<a.length)i++;
+  return a.slice(i+1)===b.slice(i+1)||a.slice(i+1)===b.slice(i)||a.slice(i)===b.slice(i+1);
+}
+function diff(ans,typed){
+  let i=0;while(i<ans.length&&ans[i].toLowerCase()===(typed[i]||'').toLowerCase())i++;
+  return esc(ans.slice(0,i))+'<mark>'+esc(ans[i]||'␣')+'</mark>'+esc(ans.slice(i+1));
+}
+if(S.s?.words.some(w=>'sp' in w.need)){S.s=null;save()}
+function render(){
+  if((S.screen==='learn'&&!unfinished())||(S.screen==='result'&&!S.s))S.screen='home';
+  app.innerHTML=views[S.screen]();
+  const a=document.getElementById('a');
+  if(a)a.focus();
+  const c=S.s&&S.s.cur;
+  if(S.screen==='learn'&&!S.s.paused&&c.dir==='li'&&!c.heard){
+    c.heard=true;save();
+    speak(variants(S.s.words.find(x=>x.id===c.id).english)[0]);
+  }
+}
+render();
+</script>
+</body>
+</html>
